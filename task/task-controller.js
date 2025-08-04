@@ -10,18 +10,18 @@ const getTasks = async (req, res, next) => {
     const offset = (page - 1) * limit;
     const status = req.body.status;
     const searchKey = req.body.searchKey;
- 
 
-    const where = { UserId: req.userId};    
+
+    const where = { UserId: req.userId };
     if (status) where.status = status;
-    if (searchKey  ) {
+    if (searchKey) {
       where[Op.or] = [
         { name: { [Op.like]: `%${searchKey.trim()}%` } },
         { status: { [Op.like]: `%${searchKey.trim()}%` } } // Optional
       ];
     };
-   
-    
+
+
     const tasks = await Task.findAll({
       // attributes: ['id', 'name', 'startDate'],
       where, limit, offset
@@ -54,6 +54,9 @@ const createTask = async (req, res, next) => {
 
     const task = await Task.create({ name, description, startDate, endDate, status, UserId: req.userId, });
 
+    const io = req.app.get('io');
+    io.emit('taskCreated', task);
+
     sendResponse(res, 201, 'Task created', task);
   } catch (err) {
     next(err);
@@ -69,6 +72,10 @@ const updateTask = async (req, res, next) => {
     if (!task) return sendResponse(res, 404, 'Task not found');
 
     await task.update(req.body);
+
+    const io = req.app.get('io');
+    io.emit('taskUpdated', task);
+
     sendResponse(res, 200, 'Task updated', task);
   } catch (err) {
     next(err);
@@ -84,6 +91,10 @@ const deleteTask = async (req, res, next) => {
     if (!task) return sendResponse(res, 404, 'Task not found');
 
     await task.destroy();
+
+    const io = req.app.get('io');
+    io.emit('taskDeleted', id);
+
     sendResponse(res, 200, 'Task deleted');
   } catch (err) {
     next(err);

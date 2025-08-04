@@ -1,32 +1,52 @@
-const app = express();
-import express from 'express'
-import { taskRoutes, authRoutes } from './routes/global-router.js';
-import errorHandler from './error-handler/error-handler.js'
-import sequelize from './cofigs/config-db.js'
+import express from 'express';
+import http from 'http';
 import cors from 'cors';
+import { Server } from 'socket.io';
+import sequelize from './cofigs/config-db.js'; 
+import { taskRoutes, authRoutes } from './routes/global-router.js';
+import errorHandler from './error-handler/error-handler.js';
 
-const PORT = 3000; // <-- directly using PORT here
+const app = express();
+const server = http.createServer(app);
 
-// Middlewares
+// Socket.io instance
+const io = new Server(server, {
+  cors: {
+    origin: 'http://localhost:4200', 
+    methods: ['*']
+  }
+});
+
+// Store io in app to use in controllers
+app.set('io', io);
+
+// Middleware
+app.use(cors());
 app.use(express.json());
 
-app.use(cors());
-
-// Routes
+// API routes
 app.use('/api-v1/auth', authRoutes);
 app.use('/api-v1/task', taskRoutes);
 
 // Global error handler
 app.use(errorHandler);
 
-// Sync DB and start server
-sequelize.sync({ force: false }) // Set `force: true` to drop and recreate tables
-  .then(() => {
-    console.log('SQLite DB connected and synced.');
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error('Database connection failed:', err);
+// WebSocket listeners
+io.on('connection', (socket) => {
+  console.log(`Socket connected: ${socket.id}`);
+
+  socket.on('disconnect', () => {
+    console.log(`Socket disconnected: ${socket.id}`);
   });
+});
+
+// Start server with DB
+const PORT = 3000;
+sequelize.sync({ force: false }).then(() => {
+  console.log('Database synced.');
+  server.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+  });
+}).catch((err) => {
+  console.error('Database connection failed:', err);
+});
